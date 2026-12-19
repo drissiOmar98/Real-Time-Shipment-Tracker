@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -121,7 +120,7 @@ class AotRepositoryValidationTest {
      * @throws IOException if the file cannot be read
      */
     private JsonNode loadMetadata(String relativePath) throws IOException {
-        Path path = Paths.get("target/classes", relativePath);
+        Path path = Path.of("target/classes", relativePath);
         assertTrue(Files.exists(path), "AOT metadata not found: " + path);
         return mapper.readTree(path.toFile());
     }
