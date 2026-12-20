@@ -21,4 +21,11 @@ class BusinessExceptionTest {
         assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TRACKING_NUMBER_ALREADY_EXISTS);
         assertThat(ex.getArgs()).containsExactly("TRK-1");
     }
+
+    @Test
+    void treatsNullArgsLikeNoArgs() {
+        BusinessException ex = new BusinessException(ErrorCode.INTERNAL_EXCEPTION, (Object[]) null);
+
+        assertThat(ex.getMessage()).isEqualTo(ErrorCode.INTERNAL_EXCEPTION.getDefaultMessage());
+    }
 }
