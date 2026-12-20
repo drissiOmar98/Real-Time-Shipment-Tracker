@@ -171,7 +171,7 @@ public class ShipmentServiceImpl implements ShipmentService {
                 .build();
 
         messagingTemplate.convertAndSend("/topic/shipments", update);
-        messagingTemplate.convertAndSend("/topic/shipments" + shipment.getId(), update);
+        messagingTemplate.convertAndSend("/topic/shipments/" + shipment.getId(), update);
 
         log.info("Sent shipment status update: {}", update);
     }
