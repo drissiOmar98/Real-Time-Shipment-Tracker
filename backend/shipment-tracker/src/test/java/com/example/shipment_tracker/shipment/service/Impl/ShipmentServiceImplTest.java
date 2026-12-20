@@ -21,12 +21,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -262,5 +264,28 @@ class ShipmentServiceImplTest {
                 .isInstanceOf(EntityNotFoundException.class);
 
         verify(shipmentRepository, never()).delete(any());
+    }
+
+
+    @Test
+    @DisplayName("update path: a tracking number used by no other shipment is accepted")
+    void validateUniqueFields_update_noConflict() {
+        when(shipmentRepository.existsByTrackingNumberAndIdNot("TRK-1", 5L)).thenReturn(false);
+
+        assertThatCode(() ->
+                ReflectionTestUtils.invokeMethod(service, "validateUniqueFields", "TRK-1", 5L))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("update path: a tracking number used by another shipment is rejected")
+    void validateUniqueFields_update_conflict() {
+        when(shipmentRepository.existsByTrackingNumberAndIdNot("TRK-1", 5L)).thenReturn(true);
+
+        assertThatThrownBy(() ->
+                ReflectionTestUtils.invokeMethod(service, "validateUniqueFields", "TRK-1", 5L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.TRACKING_NUMBER_ALREADY_EXISTS);
     }
 }
