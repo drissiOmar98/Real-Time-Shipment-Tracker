@@ -1,0 +1,12 @@
+target/
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+.env
+*.log
+Dockerfile
+.dockerignore
+docker-compose*.yml
+compose*.yaml
