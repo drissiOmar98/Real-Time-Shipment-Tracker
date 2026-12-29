@@ -24,7 +24,7 @@ services:
       context: .
     image: shipment-tracker:latest
     environment:
-      DB_URL: postgres            # service name = hostname inside the compose network
+      DB_URL: postgres            # service name  = hostname inside the compose network
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:-shipment_db}
       DB_USERNAME: ${POSTGRES_USER:-omar}
