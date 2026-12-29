@@ -1,0 +1,156 @@
+# =============================================================================
+# Backend CI/CD - shipment-tracker (Spring Boot 4, Java 25)
+#
+# Pipeline overview:
+#   1. build-and-test : checkout -> JDK 25 -> mvn verify (tests + JaCoCo gate) -> reports
+#   2. docker         : checkout -> buildx -> login -> metadata -> build (+ push on main)
+#
+# Triggers:
+#   - push to main            -> test, build image AND push it to Docker Hub
+#   - pull request to main    -> test and build image only (nothing is pushed)
+#   - manual run              -> from the "Actions" tab (push only when run on main)
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   - DOCKER_HUB_USERNAME      your Docker Hub username
+#   - DOCKER_HUB_ACCESS_TOKEN  a Docker Hub access token (Read & Write)
+# =============================================================================
+
+name: Backend CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/shipment-tracker/**"
+      - ".github/workflows/backend-ci-cd.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/shipment-tracker/**"
+      - ".github/workflows/backend-ci-cd.yml"
+  workflow_dispatch:
+
+# Cancel outdated runs of the same pull request, but never interrupt a run on main
+# (an image push should not be cut in the middle).
+concurrency:
+  group: backend-ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Least privilege: the workflow only needs to read the repository.
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "25"
+  IMAGE_NAME: shipment-tracker
+
+jobs:
+  # ===========================================================================
+  # JOB 1 - Build & Test
+  # ===========================================================================
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Every "run" step executes inside the backend folder.
+    # (Contexts like env are not allowed here, so the path is written out.)
+    defaults:
+      run:
+        working-directory: backend/shipment-tracker
+
+    steps:
+      # 1. Get the source code
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      # 2. Install JDK 25 and cache ~/.m2 between runs (keyed on pom.xml)
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+          cache-dependency-path: backend/shipment-tracker/pom.xml
+
+      # 3. Files committed from Windows may lose the executable bit
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      # 4. Compile, run ALL tests (unit, slice, integration with Testcontainers),
+      #    enforce the JaCoCo 80% gate, and package the jar.
+      #    GitHub's Ubuntu runners ship with Docker, so Testcontainers works as is.
+      - name: Test and package (mvn verify)
+        run: ./mvnw -B -ntp verify
+
+      # 5. Keep the reports, even when the build fails, to ease debugging
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: backend/shipment-tracker/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: backend/shipment-tracker/target/site/jacoco
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ===========================================================================
+  # JOB 2 - Build the Docker image and push it to Docker Hub
+  # Runs only if job 1 succeeded.
+  # ===========================================================================
+  docker:
+    name: Build & Push Docker image
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    timeout-minutes: 20
+
+    steps:
+      # 1. Get the source code (the Dockerfile builds the jar itself, multi-stage)
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      # 2. Buildx = modern Docker builder (needed for layer caching)
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # 3. Log in to Docker Hub - only on main.
+      #    Pull requests do not push, and PRs from forks cannot read secrets anyway.
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      # 4. Compute image tags and OCI labels:
+      #      <user>/shipment-tracker:latest      (main only)
+      #      <user>/shipment-tracker:sha-abc1234 (every build, traceable to a commit)
+      - name: Extract image metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          # "|| 'local'" keeps the tag valid when secrets are unavailable (fork PRs)
+          images: ${{ secrets.DOCKER_HUB_USERNAME || 'local' }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+
+      # 5. Build the image from backend/shipment-tracker/Dockerfile.
+      #    push: true only on main. Layers are cached in the GitHub Actions cache.
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend/shipment-tracker
+          push: ${{ github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
