@@ -86,7 +86,7 @@ jobs:
       # 5. Keep the reports, even when the build fails, to ease debugging
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: backend/shipment-tracker/target/surefire-reports
@@ -95,7 +95,7 @@ jobs:
 
       - name: Upload JaCoCo coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-report
           path: backend/shipment-tracker/target/site/jacoco
