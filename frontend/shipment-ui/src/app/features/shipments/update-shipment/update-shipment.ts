@@ -1,4 +1,4 @@
-import {Component, inject, OnInit, signal} from '@angular/core';
+import {Component, inject, OnInit, signal, ChangeDetectionStrategy} from '@angular/core';
 import {Shipment, SHIPMENT_STATUS, STATUS_LABELS} from '../../../shared/models/shipment.model';
 import {ShipmentService} from '../../../shared/services/shipment-service';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
@@ -20,6 +20,7 @@ import {catchError, of} from 'rxjs';
     ReactiveFormsModule
   ],
   templateUrl: './update-shipment.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './update-shipment.css',
 })
 export class UpdateShipment implements OnInit {
