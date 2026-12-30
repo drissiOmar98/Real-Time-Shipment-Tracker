@@ -1,4 +1,4 @@
-import {Component, inject, signal} from '@angular/core';
+import {Component, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {ShipmentService} from '../../../shared/services/shipment-service';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {CreateShipmentRequest} from '../../../shared/models/shipment.model';
@@ -19,6 +19,7 @@ import {catchError, of} from 'rxjs';
     ReactiveFormsModule
   ],
   templateUrl: './create-shipment.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './create-shipment.css',
 })
 export class CreateShipment {

@@ -1,4 +1,4 @@
-import {Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
+import {Component, DestroyRef, inject, OnInit, signal, ChangeDetectionStrategy} from '@angular/core';
 import {ShipmentService} from '../../../shared/services/shipment-service';
 import {
   Shipment,
@@ -18,6 +18,7 @@ import {DatePipe, NgClass} from '@angular/common';
     DatePipe
   ],
   templateUrl: './shipment-grid.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './shipment-grid.css',
 })
 export class ShipmentGrid implements OnInit{

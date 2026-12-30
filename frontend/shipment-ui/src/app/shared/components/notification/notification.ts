@@ -1,4 +1,4 @@
-import {Component, DestroyRef, inject, signal} from '@angular/core';
+import {Component, DestroyRef, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {SHIPMENT_STATUS, ShipmentStatus, STATUS_LABELS, StatusUpdateMessage} from '../../models/shipment.model';
 import {WebsocketService} from '../../services/websocket-service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -35,6 +35,7 @@ import {DatePipe, NgClass} from '@angular/common';
     NgClass
   ],
   templateUrl: './notification.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './notification.css',
 })
 export class Notification {
