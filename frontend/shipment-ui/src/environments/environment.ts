@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
-  apiUrl: '',
-  websocketUrl: ''
+  apiUrl: '/api',
+  websocketUrl: '/ws'
 };
