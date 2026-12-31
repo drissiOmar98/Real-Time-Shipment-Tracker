@@ -42,5 +42,22 @@ services:
       start_period: 40s
     restart: unless-stopped
 
+  frontend:
+    container_name: shipment-tracker-ui
+    build:
+      context: ../../frontend/shipment-ui
+    image: shipment-ui:latest
+    ports:
+      - "4200:8080"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
 volumes:
   postgres:
