@@ -289,4 +289,32 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!-- Developer console (BootUI): only on the classpath with -Pdev.
+		     Production builds, the Docker image and CI do not include it. -->
+		<profile>
+			<id>dev</id>
+			<dependencies>
+				<dependency>
+					<groupId>com.julien-dubois.bootui</groupId>
+					<artifactId>bootui-spring-boot-starter</artifactId>
+					<version>2.9.0</version>
+				</dependency>
+			</dependencies>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.springframework.boot</groupId>
+						<artifactId>spring-boot-maven-plugin</artifactId>
+						<configuration>
+							<profiles>
+								<profile>dev</profile>
+							</profiles>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 </project>
