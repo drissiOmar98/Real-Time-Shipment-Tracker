@@ -18,6 +18,9 @@ spring:
         format_sql: true
   flyway:
     locations: classpath:/db/migration/{vendor}
+  docker:
+    compose:
+      enabled: false
 
 # Logging for AOT repository generation (useful to see what's being generated)
 logging:
