@@ -1,0 +1,93 @@
+# =============================================================================
+# Frontend CI/CD - shipment-ui (Angular)
+#   1. build-and-test : npm ci -> tests (headless Chrome) -> production build
+#   2. docker         : build the nginx image; push to Docker Hub only from main
+# Secrets: DOCKER_HUB_USERNAME, DOCKER_HUB_ACCESS_TOKEN (Read & Write token)
+# =============================================================================
+name: Frontend CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/shipment-ui/**", ".github/workflows/frontend-ci-cd.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["frontend/shipment-ui/**", ".github/workflows/frontend-ci-cd.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: frontend-ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+  IMAGE_NAME: shipment-ui
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend/shipment-ui
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/shipment-ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests (headless Chrome)
+        run: npx ng test --no-watch --no-progress --browsers=ChromeHeadless
+
+      - name: Production build
+        run: npm run build
+
+  docker:
+    name: Build & Push Docker image
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      - name: Extract image metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ secrets.DOCKER_HUB_USERNAME || 'local' }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend/shipment-ui
+          push: ${{ github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
